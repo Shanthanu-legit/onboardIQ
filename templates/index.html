@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OnboardIQ</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 960px;
+      margin: 30px auto;
+      padding: 0 16px;
+      background: #f6f7fb;
+      color: #1e2430;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 720px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: #fff;
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .req {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px;
+      border-bottom: 1px solid #eee;
+    }
+    #chatBox {
+      height: 220px;
+      overflow-y: auto;
+      border: 1px solid #e2e6f0;
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      background: #fafbff;
+    }
+    .msg {
+      margin: 6px 0;
+    }
+    button {
+      padding: 7px 12px;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      background: #fff;
+    }
+    button:hover {
+      background: #f0f2f7;
+    }
+    input[type="text"], #chatInput {
+      padding: 7px 10px;
+      width: 72%;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+  </style>
+</head>
+<body>
+  <h1>OnboardIQ — Onboarding Copilot</h1>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Onboarding Progress (<span id="pct">0</span>%)</h2>
+      <canvas id="progressChart" height="120"></canvas>
+      <h3>Checklist</h3>
+      <div id="tasksList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Copilot Chat</h2>
+      <div id="chatBox"></div>
+      <input id="chatInput" type="text" placeholder="Ask a question or type 'request GitHub access'..." onkeydown="if (event.key === 'Enter') sendChat();" />
+      <button onclick="sendChat()">Send</button>
+
+      <h3 style="margin-top: 20px;">Software Access Requests</h3>
+      <button onclick="quickRequest('GitHub')">+ Request GitHub</button>
+      <button onclick="quickRequest('Jira')">+ Request Jira</button>
+      <button type="button" onclick="resetDemo()" style="background:#ef4444;color:white;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;margin-left:8px;">
+  Reset Demo
+</button>
+      <div id="requestsList" style="margin-top: 10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    let chart;
+
+    function renderChart(pct) {
+      const ctx = document.getElementById("progressChart").getContext("2d");
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: ["Completed", "Remaining"],
+          datasets: [{ data: [pct, 100 - pct] }]
+        }
+      });
+    }
+
+    async function loadState() {
+      const res = await fetch("/api/state");
+      const data = await res.json();
+
+      document.getElementById("pct").textContent = data.progress_pct;
+      renderChart(data.progress_pct);
+
+      const tasksDiv = document.getElementById("tasksList");
+      tasksDiv.innerHTML = "";
+      data.tasks.forEach(t => {
+        const div = document.createElement("div");
+        div.className = "task";
+        div.innerHTML = `
+          <input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask(${t.id})" />
+          <span><strong>[${t.day_label}]</strong> ${t.title}</span>
+        `;
+        tasksDiv.appendChild(div);
+      });
+
+      const reqDiv = document.getElementById("requestsList");
+      reqDiv.innerHTML = "";
+      data.requests.forEach(r => {
+        const div = document.createElement("div");
+        div.className = "req";
+        const btn = r.status === "Pending Approval"
+          ? `<button onclick="approveReq(${r.id})">Approve</button>`
+          : `<span>Done</span>`;
+        div.innerHTML = `<span><strong>${r.tool_name}</strong> — ${r.status}</span>${btn}`;
+        reqDiv.appendChild(div);
+      });
+    }
+
+    async function toggleTask(id) {
+      await fetch(`/api/tasks/${id}/toggle`, { method: "POST" });
+      loadState();
+    }
+
+    async function quickRequest(tool) {
+      await fetch("/api/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_name: tool })
+      });
+      loadState();
+    }
+
+    async function approveReq(id) {
+      await fetch(`/api/requests/${id}/approve`, { method: "POST" });
+      loadState();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const box = document.getElementById("chatBox");
+      box.innerHTML += `<div class="msg"><strong>You:</strong> ${text}</div>`;
+      input.value = "";
+
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+      box.innerHTML += `<div class="msg"><strong>OnboardIQ:</strong> ${data.reply}</div>`;
+      box.scrollTop = box.scrollHeight;
+      loadState();
+    }
+
+    loadState();
+    async function resetDemo() {
+  await fetch("/api/reset", { method: "POST" });
+  location.reload();
+}
+  </script>
+</body>
+</html>
