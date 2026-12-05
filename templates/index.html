@@ -1,107 +1,873 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OnboardIQ</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OnboardIQ — Autonomous Onboarding Copilot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
+    :root {
+      --bg: #0d0b09;
+      --bg2: #14110e;
+      --panel: #1a1612;
+      --panel-hover: #211c17;
+      --line: #2a241d;
+      --text: #f3ece2;
+      --muted: #9a8f80;
+      --amber: #ffb84d;
+      --amber2: #ffd89a;
+      --amber-deep: #e08a1e;
+      --green: #4ade80;
+      --danger: #fb7185;
+      --sans: 'Instrument Sans', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+      --r: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
-      font-family: Arial, sans-serif;
-      max-width: 960px;
-      margin: 30px auto;
-      padding: 0 16px;
-      background: #f6f7fb;
-      color: #1e2430;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      min-height: 100vh;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: 0;
+      background: none;
     }
-    @media (max-width: 720px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
+
+    .wrap {
+      width: min(1240px, 100% - 32px);
+      margin-inline: auto;
     }
-    .card {
-      background: #fff;
-      padding: 18px;
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .mono b {
+      color: var(--amber);
+      font-weight: 500;
+    }
+
+    /* Top Scroll Progress Line */
+    #progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0;
+      background: linear-gradient(90deg, var(--amber-deep), var(--amber2));
+      z-index: 100;
+    }
+
+    /* Sticky Top Navbar */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(13, 11, 9, 0.78);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav-in {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-weight: 500;
+      font-size: 16px;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .logo svg {
+      width: 20px;
+      height: 20px;
+      color: var(--amber);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 22px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      color: inherit;
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: var(--amber2);
+    }
+
+    .nav-r {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: var(--panel);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      50% { opacity: 0.25; }
+    }
+
+    .kbd {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .kbd kbd {
+      font-family: var(--mono);
+      font-size: 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 2px 6px;
+      background: var(--bg2);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
       border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      font-size: 13px;
+      font-weight: 500;
+      transition: transform 0.2s, box-shadow 0.2s, background 0.2s, border-color 0.2s;
     }
+
+    .btn-amber {
+      background: linear-gradient(180deg, var(--amber2), var(--amber));
+      color: #2a1a05;
+      box-shadow: 0 0 0 1px rgba(255, 184, 77, 0.4), 0 8px 30px -8px rgba(255, 184, 77, 0.5);
+    }
+
+    .btn-amber:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 0 1px rgba(255, 184, 77, 0.65), 0 12px 36px -8px rgba(255, 184, 77, 0.72);
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--line);
+      background: var(--bg2);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      background: var(--panel);
+      border-color: rgba(255, 184, 77, 0.4);
+      color: var(--amber2);
+    }
+
+    .btn-reset {
+      border: 1px solid rgba(251, 113, 133, 0.3);
+      background: rgba(251, 113, 133, 0.08);
+      color: var(--danger);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 8px 13px;
+      border-radius: 9px;
+    }
+
+    .btn-reset:hover {
+      background: rgba(251, 113, 133, 0.18);
+      border-color: var(--danger);
+    }
+
+    /* Ambient Hero Glow */
+    .main-wrap {
+      position: relative;
+      padding: 36px 0 72px;
+    }
+
+    .main-wrap::before {
+      content: "";
+      position: fixed;
+      width: 820px;
+      height: 820px;
+      left: -240px;
+      top: -180px;
+      background: radial-gradient(circle, rgba(255, 184, 77, 0.11), transparent 65%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .content-layer {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Hero Header & Telemetry Strip */
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 12px 5px 5px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(26, 22, 18, 0.7);
+      margin-bottom: 14px;
+    }
+
+    .pill i {
+      font-style: normal;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      background: rgba(255, 184, 77, 0.14);
+      color: var(--amber);
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 4.4vw, 54px);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      font-weight: 500;
+    }
+
+    h1 span {
+      background: linear-gradient(90deg, var(--amber2), var(--amber) 60%, var(--amber-deep));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* 3-Column Bento Metrics Strip */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 28px;
+    }
+
+    .metric-cell {
+      background: var(--bg2);
+      padding: 20px 24px;
+      transition: background 0.25s;
+    }
+
+    .metric-cell:hover {
+      background: var(--panel);
+    }
+
+    .metric-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .metric-val {
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      color: var(--text);
+    }
+
+    .metric-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Workspace Split Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.2fr 0.85fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 50px -30px #000;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+    }
+
+    /* Blueprint Grid Chat Window */
+    #chatBox {
+      height: 310px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background:
+        linear-gradient(rgba(42, 36, 29, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(90deg, rgba(42, 36, 29, 0.35) 1px, transparent 1px) 0 0 / 32px 32px,
+        var(--bg);
+    }
+
+    .msg {
+      max-width: 86%;
+      padding: 12px 15px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      word-wrap: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(180deg, var(--amber2), var(--amber));
+      color: #2a1a05;
+      font-weight: 500;
+      border-bottom-right-radius: 3px;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-bottom-left-radius: 3px;
+    }
+
+    .msg.bot strong {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--amber);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* Forma Prompt Composer */
+    .prompt {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 14px 14px 12px;
+      box-shadow: 0 20px 45px -25px #000;
+      transition: border-color 0.2s;
+    }
+
+    .prompt:focus-within {
+      border-color: rgba(255, 184, 77, 0.55);
+    }
+
+    .prompt input {
+      width: 100%;
+      background: none;
+      border: 0;
+      outline: 0;
+      color: var(--text);
+      font: inherit;
+      font-size: 14.5px;
+      margin-bottom: 12px;
+    }
+
+    .prompt input::placeholder {
+      color: var(--muted);
+    }
+
+    .prompt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 11.5px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      padding: 4px 11px;
+      color: var(--muted);
+      background: var(--bg2);
+      transition: 0.2s;
+    }
+
+    .chip:hover {
+      color: var(--amber);
+      border-color: rgba(255, 184, 77, 0.45);
+    }
+
+    /* Right Column Stack */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 155px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+    .chart-center {
+      position: absolute;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .chart-center strong {
+      display: block;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: var(--amber2);
+    }
+
+    .chart-center span {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Checklist Rows */
     .task {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin: 8px 0;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel);
+      margin-bottom: 8px;
+      font-size: 13.5px;
+      transition: border-color 0.2s, background 0.2s;
     }
+
+    .task:hover {
+      border-color: #3b3226;
+      background: var(--panel-hover);
+    }
+
+    .task input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+
+    .day-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      background: rgba(255, 184, 77, 0.14);
+      color: var(--amber);
+      padding: 2px 8px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+
+    .task.done-item .task-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    /* Access Request Controls & Queue */
+    .quick-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .quick-bar .btn-ghost {
+      flex: 1;
+      justify-content: center;
+    }
+
     .req {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px;
-      border-bottom: 1px solid #eee;
+      padding: 11px 14px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: var(--panel);
+      margin-bottom: 8px;
+      font-size: 13.5px;
     }
-    #chatBox {
-      height: 220px;
-      overflow-y: auto;
-      border: 1px solid #e2e6f0;
-      padding: 10px;
+
+    .badge-pending {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255, 184, 77, 0.14);
+      color: var(--amber);
+      padding: 3px 8px;
+      border-radius: 99px;
+      margin-left: 8px;
+    }
+
+    .badge-done {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--green);
+      padding: 3px 8px;
+      border-radius: 99px;
+      margin-left: 8px;
+    }
+
+    .approve-btn {
+      background: linear-gradient(180deg, var(--amber2), var(--amber));
+      color: #2a1a05;
+      font-weight: 500;
+      font-size: 12px;
+      padding: 6px 12px;
       border-radius: 8px;
-      margin-bottom: 10px;
-      background: #fafbff;
     }
-    .msg {
-      margin: 6px 0;
+
+    .approve-btn:hover {
+      filter: brightness(1.06);
     }
-    button {
-      padding: 7px 12px;
-      cursor: pointer;
-      border-radius: 6px;
-      border: 1px solid #ccc;
-      background: #fff;
+
+    /* Embedded Pitch Deck Section */
+    .deck-sec {
+      margin-top: 56px;
+      padding-top: 40px;
+      border-top: 1px solid var(--line);
     }
-    button:hover {
-      background: #f0f2f7;
+
+    .deck-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
     }
-    input[type="text"], #chatInput {
-      padding: 7px 10px;
-      width: 72%;
-      border-radius: 6px;
-      border: 1px solid #ccc;
+
+    .deck-head h2 {
+      font-size: clamp(26px, 3.2vw, 38px);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      margin-top: 6px;
+    }
+
+    .deck-head h2 span {
+      background: linear-gradient(90deg, var(--amber2), var(--amber));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .deck-frame-wrap {
+      background: var(--bg2);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 24px 50px -30px #000;
+    }
+
+    .deck-frame {
+      width: 100%;
+      height: 620px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--bg);
+      display: block;
+    }
+
+    @media (max-width: 900px) {
+      .kbd, .nav-links { display: none; }
+      .metrics-strip,
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .deck-frame {
+        height: 440px;
+      }
     }
   </style>
 </head>
 <body>
-  <h1>OnboardIQ — Onboarding Copilot</h1>
+  <div id="progress"></div>
 
-  <div class="grid">
-    <div class="card">
-      <h2>Onboarding Progress (<span id="pct">0</span>%)</h2>
-      <canvas id="progressChart" height="120"></canvas>
-      <h3>Checklist</h3>
-      <div id="tasksList"></div>
+  <nav>
+    <div class="wrap nav-in">
+      <a href="#top" class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M4 6h16M4 12h11M4 18h6" />
+        </svg>
+        onboardiq
+      </a>
+      <div class="nav-links">
+        <a href="#top">Copilot Workspace</a>
+        <a href="#deck">Company History &amp; Deck</a>
+      </div>
+      <div class="nav-r">
+        <span class="status-pill"><span class="live-dot"></span> policies.pdf live</span>
+        <span class="kbd">Focus prompt <kbd>⌘K</kbd></span>
+        <button type="button" class="btn-reset" onclick="resetDemo()">↺ Reset Demo</button>
+      </div>
     </div>
+  </nav>
 
-    <div class="card">
-      <h2>Copilot Chat</h2>
-      <div id="chatBox"></div>
-      <input id="chatInput" type="text" placeholder="Ask a question or type 'request GitHub access'..." onkeydown="if (event.key === 'Enter') sendChat();" />
-      <button onclick="sendChat()">Send</button>
+  <main class="main-wrap" id="top">
+    <div class="wrap content-layer">
+      <div class="hero-top">
+        <div>
+          <div class="pill"><i>ONBOARDIQ 1.0</i>Autonomous HR &amp; IT Copilot →</div>
+          <h1>Onboard at the speed <span>of thought.</span></h1>
+        </div>
+        <p style="color: var(--muted); max-width: 360px; font-size: 14.5px;">
+          Grounded in <span style="color: var(--text);">policies.pdf</span> with live SQLite state and instant software access provisioning.
+        </p>
+      </div>
 
-      <h3 style="margin-top: 20px;">Software Access Requests</h3>
-      <button onclick="quickRequest('GitHub')">+ Request GitHub</button>
-      <button onclick="quickRequest('Jira')">+ Request Jira</button>
-      <button type="button" onclick="resetDemo()" style="background:#ef4444;color:white;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;margin-left:8px;">
-  Reset Demo
-</button>
-      <div id="requestsList" style="margin-top: 10px;"></div>
+      <!-- 3-Cell Telemetry Strip -->
+      <div class="metrics-strip">
+        <div class="metric-cell">
+          <div class="metric-head">
+            <span class="mono"><b>/01</b> completion</span>
+            <span class="mono">week 1</span>
+          </div>
+          <div class="metric-val"><span id="pct">0</span>%</div>
+          <div class="metric-sub">Overall onboarding progress</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-head">
+            <span class="mono"><b>/02</b> checklist</span>
+            <span class="mono">synced</span>
+          </div>
+          <div class="metric-val" id="taskCount">0 / 0</div>
+          <div class="metric-sub">Milestones completed</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-head">
+            <span class="mono"><b>/03</b> provisioning</span>
+            <span class="mono">agentic</span>
+          </div>
+          <div class="metric-val" id="reqCount">0</div>
+          <div class="metric-sub">Software access tickets</div>
+        </div>
+      </div>
+
+      <!-- Split Workspace -->
+      <div class="workspace">
+        <!-- Left: Copilot Chat -->
+        <section class="card">
+          <div class="card-top">
+            <div>
+              <span class="mono"><b>01</b> — copilot interface</span>
+              <h2 class="card-title" style="margin-top: 4px;">Policy RAG &amp; Action Agent</h2>
+            </div>
+            <span class="mono">gemini flash</span>
+          </div>
+
+          <div id="chatBox">
+            <div class="msg bot">
+              <strong>OnboardIQ</strong>
+              Ask any question from your company policy PDF, or type <em>"request GitHub access"</em> to create an IT approval ticket automatically.
+            </div>
+          </div>
+
+          <div class="prompt">
+            <input
+              id="chatInput"
+              type="text"
+              placeholder="Ask a policy question or type 'request GitHub access'…"
+              onkeydown="if (event.key === 'Enter') sendChat();"
+            />
+            <div class="prompt-row">
+              <div class="chips">
+                <button type="button" class="chip" onclick="useChip('Summarize the leave policy')">Leave policy</button>
+                <button type="button" class="chip" onclick="useChip('Request GitHub access')">Request GitHub</button>
+                <button type="button" class="chip" onclick="useChip('Request Jira access')">Request Jira</button>
+              </div>
+              <button type="button" class="btn btn-amber" onclick="sendChat()">Make it real →</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Progress Ring + Checklist + Access Queue -->
+        <div class="right-col">
+          <section class="card">
+            <div class="card-top">
+              <div>
+                <span class="mono"><b>02</b> — roadmap</span>
+                <h2 class="card-title" style="margin-top: 4px;">Onboarding Checklist</h2>
+              </div>
+              <span class="mono">interactive</span>
+            </div>
+
+            <div class="chart-box">
+              <canvas id="progressChart"></canvas>
+              <div class="chart-center">
+                <strong id="chartPct">0%</strong>
+                <span>complete</span>
+              </div>
+            </div>
+
+            <div id="tasksList"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-top">
+              <div>
+                <span class="mono"><b>03</b> — tool access</span>
+                <h2 class="card-title" style="margin-top: 4px;">Software Access Requests</h2>
+              </div>
+              <span class="mono">it queue</span>
+            </div>
+
+            <div class="quick-bar">
+              <button type="button" class="btn btn-ghost" onclick="quickRequest('GitHub')">+ Request GitHub</button>
+              <button type="button" class="btn btn-ghost" onclick="quickRequest('Jira')">+ Request Jira</button>
+            </div>
+
+            <div id="requestsList"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Embedded Company History & Projects Slide Deck -->
+      <section class="deck-sec" id="deck">
+        <div class="deck-head">
+          <div>
+            <span class="mono"><b>04</b> — presentation deck</span>
+            <h2>Company History &amp; <span>Project Portfolio.</span></h2>
+          </div>
+          <a href="/static/deck.pdf" target="_blank" class="btn btn-ghost">Open Fullscreen ↗</a>
+        </div>
+        <div class="deck-frame-wrap">
+          <iframe
+            class="deck-frame"
+            src="/static/deck.pdf#toolbar=0&navpanes=0"
+            title="OnboardIQ Company History and Projects Deck"
+          ></iframe>
+        </div>
+      </section>
     </div>
-  </div>
+  </main>
 
   <script>
     let chart;
+
+    const bar = document.getElementById("progress");
+    addEventListener("scroll", () => {
+      const h = document.documentElement;
+      const denom = h.scrollHeight - innerHeight;
+      bar.style.width = denom > 0 ? (scrollY / denom) * 100 + "%" : "0%";
+    }, { passive: true });
+
+    addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        document.getElementById("chatInput").focus();
+      }
+    });
 
     function renderChart(pct) {
       const ctx = document.getElementById("progressChart").getContext("2d");
@@ -110,7 +876,20 @@
         type: "doughnut",
         data: {
           labels: ["Completed", "Remaining"],
-          datasets: [{ data: [pct, 100 - pct] }]
+          datasets: [{
+            data: [pct, 100 - pct],
+            backgroundColor: ["#ffb84d", "#2a241d"],
+            borderWidth: 0,
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "76%",
+          plugins: {
+            legend: { display: false }
+          }
         }
       });
     }
@@ -120,31 +899,45 @@
       const data = await res.json();
 
       document.getElementById("pct").textContent = data.progress_pct;
+      document.getElementById("chartPct").textContent = data.progress_pct + "%";
       renderChart(data.progress_pct);
+
+      const doneCount = data.tasks.filter((t) => t.done).length;
+      document.getElementById("taskCount").textContent = `${doneCount} / ${data.tasks.length}`;
+      document.getElementById("reqCount").textContent = data.requests.length;
 
       const tasksDiv = document.getElementById("tasksList");
       tasksDiv.innerHTML = "";
-      data.tasks.forEach(t => {
+      data.tasks.forEach((t) => {
         const div = document.createElement("div");
-        div.className = "task";
+        div.className = "task" + (t.done ? " done-item" : "");
         div.innerHTML = `
           <input type="checkbox" ${t.done ? "checked" : ""} onchange="toggleTask(${t.id})" />
-          <span><strong>[${t.day_label}]</strong> ${t.title}</span>
+          <span class="day-tag">${t.day_label}</span>
+          <span class="task-title">${t.title}</span>
         `;
         tasksDiv.appendChild(div);
       });
 
       const reqDiv = document.getElementById("requestsList");
       reqDiv.innerHTML = "";
-      data.requests.forEach(r => {
-        const div = document.createElement("div");
-        div.className = "req";
-        const btn = r.status === "Pending Approval"
-          ? `<button onclick="approveReq(${r.id})">Approve</button>`
-          : `<span>Done</span>`;
-        div.innerHTML = `<span><strong>${r.tool_name}</strong> — ${r.status}</span>${btn}`;
-        reqDiv.appendChild(div);
-      });
+      if (data.requests.length === 0) {
+        reqDiv.innerHTML = `<div style="font-size: 13px; color: var(--muted); text-align: center; padding: 12px;">No pending requests — use a chip or button above to provision a tool.</div>`;
+      } else {
+        data.requests.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "req";
+          const isPending = r.status === "Pending Approval";
+          const badge = isPending
+            ? `<span class="badge-pending">${r.status}</span>`
+            : `<span class="badge-done">${r.status}</span>`;
+          const btn = isPending
+            ? `<button type="button" class="approve-btn" onclick="approveReq(${r.id})">Approve</button>`
+            : `<span class="mono" style="color: var(--green);">✓ active</span>`;
+          div.innerHTML = `<div><strong>${r.tool_name}</strong>${badge}</div>${btn}`;
+          reqDiv.appendChild(div);
+        });
+      }
     }
 
     async function toggleTask(id) {
@@ -172,8 +965,9 @@
       if (!text) return;
 
       const box = document.getElementById("chatBox");
-      box.innerHTML += `<div class="msg"><strong>You:</strong> ${text}</div>`;
+      box.innerHTML += `<div class="msg user">${text}</div>`;
       input.value = "";
+      box.scrollTop = box.scrollHeight;
 
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -181,16 +975,22 @@
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
-      box.innerHTML += `<div class="msg"><strong>OnboardIQ:</strong> ${data.reply}</div>`;
+      box.innerHTML += `<div class="msg bot"><strong>OnboardIQ</strong>${data.reply}</div>`;
       box.scrollTop = box.scrollHeight;
       loadState();
     }
 
-    loadState();
+    function useChip(text) {
+      document.getElementById("chatInput").value = text;
+      sendChat();
+    }
+
     async function resetDemo() {
-  await fetch("/api/reset", { method: "POST" });
-  location.reload();
-}
+      await fetch("/api/reset", { method: "POST" });
+      location.reload();
+    }
+
+    loadState();
   </script>
 </body>
 </html>
